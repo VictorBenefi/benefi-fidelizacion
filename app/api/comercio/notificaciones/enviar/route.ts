@@ -7,6 +7,7 @@ type BodyType = {
   titulo?: string;
   mensaje?: string;
   tipo?: string;
+  imagen_url?: string | null;
   modo_envio?: "uno" | "grupo" | "todos";
   usuario_ids?: string[];
 };
@@ -41,6 +42,9 @@ export async function POST(req: Request) {
 
     const tipo =
       body.tipo?.trim() || "info";
+
+    const imagenUrl =
+      body.imagen_url?.trim() || null;
 
     const modoEnvio =
       body.modo_envio;
@@ -236,6 +240,7 @@ export async function POST(req: Request) {
         titulo,
         mensaje,
         tipo,
+        imagen_url: imagenUrl,
         activa: true,
       })
       .select("id")
@@ -380,6 +385,32 @@ export async function POST(req: Request) {
                         ">
                           ${mensaje}
                         </div>
+
+                        ${
+                          imagenUrl
+                            ? `
+                              <div style="
+                                margin: 24px 0;
+                                text-align: left;
+                              ">
+                                <img
+                                  src="${imagenUrl}"
+                                  alt="${titulo}"
+                                  width="380"
+                                  style="
+                                    display: block;
+                                    width: 100%;
+                                    max-width: 380px;
+                                    height: auto;
+                                    margin: 0;
+                                    border: 0;
+                                    border-radius: 12px;
+                                  "
+                                />
+                              </div>
+                            `
+                            : ""
+                        }
 
                         <div style="margin-top: 20px;">
                           <a

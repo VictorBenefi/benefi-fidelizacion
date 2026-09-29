@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { getCurrentComercio } from '@/lib/getCurrentComercio'
 
@@ -34,6 +34,11 @@ export default function ComercioNotificacionesPage() {
   const [titulo, setTitulo] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [tipo, setTipo] = useState('promo')
+
+  const [imagen, setImagen] = useState<File | null>(null)
+  const [imagenPreview, setImagenPreview] = useState('')
+  const imagenInputRef = useRef<HTMLInputElement | null>(null)
+  const [imagenInputKey, setImagenInputKey] = useState(0)
 
   const [usuarioSeleccionadoId, setUsuarioSeleccionadoId] = useState('')
   const [usuariosSeleccionados, setUsuariosSeleccionados] = useState<string[]>([])
@@ -169,15 +174,45 @@ export default function ComercioNotificacionesPage() {
     if (!validar()) return
 
     try {
-      setEnviando(true)
+    setEnviando(true)
 
-      const payload =
+    let imagenUrl: string | null = null
+
+    if (imagen) {
+      const formData = new FormData()
+
+      formData.append('archivo', imagen)
+      formData.append('comercio_id', comercio!.id)
+
+      const uploadRes = await fetch(
+        '/api/comercio/notificaciones/upload-imagen',
+        {
+          method: 'POST',
+          body: formData,
+        }
+      )
+
+      const uploadData = await uploadRes.json()
+
+      if (!uploadRes.ok || !uploadData.ok) {
+        setFeedback(
+          uploadData?.error || 'No se pudo subir la imagen promocional.'
+        )
+        setFeedbackTipo('error')
+        return
+      }
+
+      imagenUrl = uploadData.imagen_url
+    }
+
+  const payload =
         modoEnvio === 'uno'
           ? {
               comercio_id: comercio?.id,
               titulo: titulo.trim(),
               mensaje: mensaje.trim(),
               tipo,
+              imagen_url: imagenUrl,
               modo_envio: modoEnvio,
               usuario_ids: [usuarioSeleccionadoId],
             }
@@ -187,6 +222,7 @@ export default function ComercioNotificacionesPage() {
                 titulo: titulo.trim(),
                 mensaje: mensaje.trim(),
                 tipo,
+                imagen_url: imagenUrl,
                 modo_envio: modoEnvio,
                 usuario_ids: usuariosSeleccionados,
               }
@@ -195,6 +231,7 @@ export default function ComercioNotificacionesPage() {
                 titulo: titulo.trim(),
                 mensaje: mensaje.trim(),
                 tipo,
+                imagen_url: imagenUrl,
                 modo_envio: modoEnvio,
               }
 
@@ -219,6 +256,19 @@ export default function ComercioNotificacionesPage() {
       setTitulo('')
       setMensaje('')
       setTipo('promo')
+      if (imagenPreview) {
+        URL.revokeObjectURL(imagenPreview)
+      }
+
+      setImagen(null)
+      setImagenPreview('')
+
+      if (imagenInputRef.current) {
+        imagenInputRef.current.value = ''
+      }
+
+      setImagenInputKey((prev) => prev + 1)
+
       setUsuarioSeleccionadoId('')
       setUsuariosSeleccionados([])
       setBusqueda('')
@@ -324,6 +374,99 @@ export default function ComercioNotificacionesPage() {
                   placeholder='Escribí el mensaje que va a recibir el usuario.'
                   style={textareaStyle}
                 />
+              </div>
+              <div style={{ gridColumn: '1 / span 2' }}>
+                <Label>Imagen promocional (opcional)</Label>
+
+                <div
+                  style={{
+                    border: '1px dashed #cbd5e1',
+                    borderRadius: 14,
+                    padding: 16,
+                    background: '#f8fafc',
+                  }}
+                >
+                  <input
+                    key={imagenInputKey}
+                    ref={imagenInputRef}
+                    type='file'
+                    accept='image/jpeg,image/png,image/webp'
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+
+                      if (!file) return
+
+                      setImagen(file)
+
+                      if (imagenPreview) {
+                        URL.revokeObjectURL(imagenPreview)
+                      }
+
+                      setImagenPreview(URL.createObjectURL(file))
+                    }}
+                    style={{
+                      width: '100%',
+                      cursor: 'pointer',
+                    }}
+                  />
+
+                  <div
+                    style={{
+                      marginTop: 8,
+                      fontSize: 13,
+                      color: '#64748b',
+                    }}
+                  >
+                    Recomendado: imagen vertical 1080 × 1920 px. Formatos JPG, PNG o WebP.
+                  </div>
+
+                  {imagenPreview && (
+                    <div style={{ marginTop: 16 }}>
+                      <img
+                        src={imagenPreview}
+                        alt='Vista previa'
+                        style={{
+                          display: 'block',
+                          width: '100%',
+                          maxWidth: 240,
+                          maxHeight: 360,
+                          objectFit: 'contain',
+                          borderRadius: 12,
+                          border: '1px solid #e5e7eb',
+                          background: '#ffffff',
+                        }}
+                      />
+
+                      <button
+                        type='button'
+                        onClick={() => {
+                          if (imagenPreview) {
+                            URL.revokeObjectURL(imagenPreview)
+                          }
+
+                          setImagen(null)
+                          setImagenPreview('')
+                          if (imagenInputRef.current) {
+                            imagenInputRef.current.value = ''
+                          }
+
+                          setImagenInputKey((prev) => prev + 1)
+                        }}
+                        style={{
+                          marginTop: 10,
+                          border: 'none',
+                          background: 'transparent',
+                          color: '#dc2626',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        Quitar imagen
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -488,10 +631,31 @@ export default function ComercioNotificacionesPage() {
 
             <div style={previewCardStyle}>
               <div style={previewTypeStyle}>{tipo.toUpperCase()}</div>
-              <div style={previewTitleStyle}>{titulo || 'Título de ejemplo'}</div>
+
+              <div style={previewTitleStyle}>
+                {titulo || 'Título de ejemplo'}
+              </div>
+
               <div style={previewTextStyle}>
                 {mensaje || 'El mensaje de la notificación aparecerá acá.'}
               </div>
+
+              {imagenPreview && (
+                <img
+                  src={imagenPreview}
+                  alt='Imagen promocional'
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    maxWidth: 220,
+                    maxHeight: 390,
+                    objectFit: 'contain',
+                    margin: '16px auto 0',
+                    borderRadius: 12,
+                    background: '#ffffff',
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
