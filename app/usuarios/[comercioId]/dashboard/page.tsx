@@ -114,10 +114,10 @@ const esRegistroNuevo = searchParams.get('nuevo') === '1'
         setUsuario(usuarioData)
 
         const { data: comercioData } = await supabaseClient
-          .from('comercios')
-          .select('*')
-          .eq('id', comercioId)
-          .single()
+        .from('comercios')
+        .select('id, nombre_fantasia, razon_social, campaign_id, logo_url')
+        .eq('id', comercioId)
+        .single()
 
         setComercio(comercioData)
 

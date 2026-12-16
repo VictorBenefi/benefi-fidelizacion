@@ -53,10 +53,10 @@ export default function UsuariosPage() {
         if (!comercioId) return
 
         const { data: comercioData } = await supabaseClient
-          .from('comercios')
-          .select('*')
-          .eq('id', comercioId)
-          .single()
+        .from('comercios')
+        .select('id, nombre_fantasia, razon_social, campaign_id')
+        .eq('id', comercioId)
+        .single()
 
         setComercio(comercioData)
 
