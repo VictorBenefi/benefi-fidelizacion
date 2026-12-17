@@ -72,8 +72,8 @@ export async function POST(req: Request) {
         anulado_por_movimiento_id
       `)
       .eq('operacion_id', operacionId)
+      .eq('comercio_id', session.comercio_id)
       .order('fecha', { ascending: true })
-      .eq('operacion_id', operacionId)
 
     if (movimientosError) {
       return NextResponse.json(
